@@ -94,8 +94,8 @@ type Handlers = {
   onDone: (final: null) => void
   onPlaybackState: (isPlaying: boolean) => void
   onVad?: (evt: any) => void
-  // kept optional for legacy callers; unused (we removed WAV fallback)
   onSegment?: (audio: Blob) => void
+  agentId?: string
 }
 
 export async function connectAndRecord(h: Handlers) {
@@ -140,7 +140,11 @@ export async function connectAndRecord(h: Handlers) {
   let closed = false
 
   ws.onopen = async () => {
-    try { ws.send(JSON.stringify({ type: 'start' })) } catch {}
+    try {
+      const startMsg: any = { type: 'start' }
+      if (h.agentId) startMsg.agent_id = h.agentId
+      ws.send(JSON.stringify(startMsg))
+    } catch {}
     try { await playerCtx?.resume() } catch {}
     if (DEBUG_VAD) console.log('[WS] open → start sent')
   }

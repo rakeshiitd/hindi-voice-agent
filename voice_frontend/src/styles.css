@@ -166,3 +166,149 @@ body {
   font-size: 12px;
   text-align: center;
 }
+
+/* ── Agent Panel ───────────────────────────────────────────────── */
+
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  flex: 1;
+}
+
+.agent-section-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.agent-card {
+  background: color-mix(in lab, var(--card), transparent 0%);
+  border: 1px solid color-mix(in lab, var(--ring), transparent 80%);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s ease;
+}
+.agent-card:hover {
+  border-color: color-mix(in lab, var(--ring), transparent 50%);
+}
+
+.agent-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-card-name {
+  font-size: 16px;
+}
+
+.agent-badge-default {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in lab, var(--accent), transparent 80%);
+  color: var(--text);
+}
+
+.agent-card-voice {
+  font-size: 13px;
+}
+
+.agent-card-prompt {
+  font-size: 12px;
+  line-height: 1.4;
+  max-height: 50px;
+  overflow: hidden;
+}
+
+.agent-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ── Agent Form ───────────────────────────────────────────────── */
+
+.agent-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  max-width: 520px;
+}
+
+.agent-input,
+.agent-textarea,
+.agent-select {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in lab, var(--ring), transparent 70%);
+  background: color-mix(in lab, var(--card), transparent 0%);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+.agent-input:focus,
+.agent-textarea:focus,
+.agent-select:focus {
+  border-color: var(--ring);
+}
+
+.agent-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+/* ── Buttons ───────────────────────────────────────────────── */
+
+.btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.2s ease, opacity 0.2s ease;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+.btn-primary {
+  background: var(--ring);
+  color: var(--bg);
+  border-color: var(--ring);
+}
+.btn-primary:hover { opacity: 0.9; }
+
+.btn-danger {
+  background: transparent;
+  color: #f87171;
+  border-color: color-mix(in lab, #f87171, transparent 60%);
+}
+.btn-danger:hover { background: color-mix(in lab, #f87171, transparent 90%); }
+
+.btn-back {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid color-mix(in lab, var(--ring), transparent 70%);
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 10px;
+}
+.btn-back:hover { background: color-mix(in lab, var(--ring), transparent 90%); }
+.btn-back:disabled { opacity: 0.4; cursor: default; }

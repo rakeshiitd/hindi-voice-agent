@@ -5,15 +5,15 @@ import re
 import time
 from typing import AsyncIterator, Awaitable, Callable, Dict, List, Optional
 
-from .fennec_ws import FennecWSClient
-from .inworld_tts import InworldTTS
+from .deepgram_ws import DeepgramWSClient
+from .edge_tts_client import EdgeTTSClient
 from .llm_client import BasetenChat
 
 logger = logging.getLogger("hypercheap.session")
 
 
 class AgentSession:
-    def __init__(self, fennec: FennecWSClient, llm: BasetenChat, tts: InworldTTS) -> None:
+    def __init__(self, fennec: DeepgramWSClient, llm: BasetenChat, tts: EdgeTTSClient) -> None:
         self._fennec = fennec
         self._llm = llm
         self._tts = tts
@@ -64,7 +64,7 @@ class AgentSession:
                     await self._on_vad(evt)
 
             t = evt.get("type")
-            if (t == "utterance" and evt.get("phase") == "begin") or (t == "vad" and evt.get("state") == "speech"):
+            if t == "utterance" and evt.get("phase") == "begin":
                 asyncio.create_task(self.barge_in())
 
         async def on_final(text: str):

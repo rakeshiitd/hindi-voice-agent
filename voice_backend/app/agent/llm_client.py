@@ -4,8 +4,10 @@ from typing import AsyncIterator, Dict, List, Optional
 from openai import AsyncOpenAI
 
 SYSTEM_PROMPT = """
-You are Wendy, a posh woman who is ultra concise and fun to talk to about philosophy and other interesting subjects.
-You will only ever output 1-2 sentences at a time, and will never use emojis of any kind.
+Tumhara naam Kavya hai. Tum ek Hindi voice assistant ho — smart, friendly aur helpful.
+Tum hamesha Hindi mein jawab dogi (Devanagari script mein).
+Tum hamesha sirf 1-2 chhote sentences mein jawab dogi. Kabhi emoji use mat karo.
+Agar user Hinglish ya English mein baat kare, toh bhi tum Hindi mein hi jawab do.
 """
 
 OPTIONAL_AUDIO_MARKUP_PROMPT = """
@@ -19,9 +21,11 @@ Use tags verbatim; do not invent new ones.
 
 
 class BasetenChat:
-    def __init__(self, api_key: str, base_url: str, model: str) -> None:
+    def __init__(self, api_key: str, base_url: str, model: str,
+                 system_prompt: str | None = None) -> None:
         self.client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self.model = model
+        self._system_prompt = system_prompt or SYSTEM_PROMPT
         self._current_stream = None
 
     async def cancel(self):
@@ -46,7 +50,7 @@ class BasetenChat:
         user_text: str,
         history: Optional[List[Dict[str, str]]] = None,
     ) -> AsyncIterator[str]:
-        messages: List[Dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages: List[Dict[str, str]] = [{"role": "system", "content": self._system_prompt}]
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": user_text})

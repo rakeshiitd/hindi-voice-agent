@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { connectAndRecord, primePlayer } from './lib/ws'
+import AgentPanel from './AgentPanel'
 
 type ChatItem = { role: 'user' | 'assistant', content: string }
-// Define precise UI states for accurate labeling
 type UIStatus = 'idle' | 'connecting' | 'initializing' | 'ready' | 'speaking' | 'thinking' | 'error' | 'stopping';
+type View = 'agents' | 'voice'
 
 function useTheme() {
   const init = (): 'light' | 'dark' => {
@@ -34,23 +35,24 @@ const Moon = () => (
 export default function App() {
   const { theme, toggle } = useTheme()
 
+  const [view, setView] = useState<View>('agents')
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
+  const [selectedAgentName, setSelectedAgentName] = useState<string>('')
+
   const [status, setStatus] = useState<UIStatus>('idle')
-  const [active, setActive] = useState(false) // True if session is ongoing
+  const [active, setActive] = useState(false)
   const [chat, setChat] = useState<ChatItem[]>([])
   const [assistantDraft, setAssistantDraft] = useState('')
-
-  const [isThinking, setIsThinking] = useState(false); // Tracks if LLM is active
+  const [isThinking, setIsThinking] = useState(false)
 
   const assistantDraftRef = useRef(assistantDraft)
   useEffect(() => { assistantDraftRef.current = assistantDraft }, [assistantDraft])
 
-  // Playback mechanism (supports fallback WAV stitching if AudioWorklet fails)
   const audioRef = useRef<HTMLAudioElement>(null)
   const queueRef = useRef<Blob[]>([])
-  const playingRef = useRef(false) // Tracks fallback playback state
-  const workletPlayingRef = useRef(false) // Tracks worklet playback state
-
-  const wsRef = useRef<Awaited<ReturnType<typeof connectAndRecord>> | null>(null);
+  const playingRef = useRef(false)
+  const workletPlayingRef = useRef(false)
+  const wsRef = useRef<Awaited<ReturnType<typeof connectAndRecord>> | null>(null)
 
   const transcriptRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -60,12 +62,12 @@ export default function App() {
   }, [chat, assistantDraft])
 
   const stopFallbackPlayback = () => {
-    playingRef.current = false;
-    queueRef.current = [];
+    playingRef.current = false
+    queueRef.current = []
     if (audioRef.current) {
-        audioRef.current.pause();
-        if (audioRef.current.src) URL.revokeObjectURL(audioRef.current.src);
-        audioRef.current.src = '';
+      audioRef.current.pause()
+      if (audioRef.current.src) URL.revokeObjectURL(audioRef.current.src)
+      audioRef.current.src = ''
     }
   }
 
@@ -73,10 +75,8 @@ export default function App() {
     if (!audioRef.current) return
     if (playingRef.current) return
     const next = queueRef.current.shift()
-    if (!next) {
-      return
-    }
-    playingRef.current = true;
+    if (!next) return
+    playingRef.current = true
     audioRef.current.src = URL.createObjectURL(next)
     try { await audioRef.current.play() } catch {}
   }
@@ -93,47 +93,46 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const isPlaying = workletPlayingRef.current || playingRef.current;
-
-    if (['idle', 'connecting', 'initializing', 'stopping', 'error'].includes(status)) {
-        return;
-    }
-
+    const isPlaying = workletPlayingRef.current || playingRef.current
+    if (['idle', 'connecting', 'initializing', 'stopping', 'error'].includes(status)) return
     if (active) {
-        if (isPlaying) {
-            setStatus('speaking');
-        } else if (isThinking) {
-            setStatus('thinking');
-        } else {
-            setStatus('ready');
-        }
+      if (isPlaying) setStatus('speaking')
+      else if (isThinking) setStatus('thinking')
+      else setStatus('ready')
     } else if (status !== 'idle' && status !== 'error') {
-        setStatus('idle');
+      setStatus('idle')
     }
-  }, [isThinking, JSON.stringify(workletPlayingRef.current), JSON.stringify(playingRef.current), active, status]);
+  }, [isThinking, JSON.stringify(workletPlayingRef.current), JSON.stringify(playingRef.current), active, status])
 
+  function handleAgentSelect(agentId: string, agentName: string) {
+    setSelectedAgentId(agentId)
+    setSelectedAgentName(agentName)
+    setView('voice')
+  }
+
+  function handleBack() {
+    setView('agents')
+    setSelectedAgentId(null)
+    setSelectedAgentName('')
+  }
 
   async function start() {
     try {
       await primePlayer()
     } catch (e) {
-      console.error("Failed to prime audio player:", e);
-      setStatus('error');
-      return;
+      console.error("Failed to prime audio player:", e)
+      setStatus('error')
+      return
     }
 
-    // Reset UI and connect streams
     setChat([])
     setAssistantDraft('')
-    setIsThinking(false);
+    setIsThinking(false)
     setStatus('connecting')
 
     const onAsr = (t: string) => {
-
-      setIsThinking(true);
-
-      stopFallbackPlayback();
-
+      setIsThinking(true)
+      stopFallbackPlayback()
       setChat(prev => {
         const newChat = [...prev]
         if (assistantDraftRef.current) {
@@ -146,32 +145,29 @@ export default function App() {
     }
 
     const onStatus = (s: string) => {
-      if (s === 'connected') setStatus('connecting');
-      else if (s === 'initializing') setStatus('initializing');
-      else if (s === 'ready') setStatus('ready');
-      else if (s === 'error') setStatus('error');
+      if (s === 'connected') setStatus('connecting')
+      else if (s === 'initializing') setStatus('initializing')
+      else if (s === 'ready') setStatus('ready')
+      else if (s === 'error') setStatus('error')
     }
 
     const onToken = (tok: string) => {
-      setIsThinking(true);
+      setIsThinking(true)
       setAssistantDraft(prev => prev + tok)
     }
 
     const onSegment = (blob: Blob) => {
       if (blob && blob.size > 0) {
-        console.warn("Using fallback audio element playback.");
         queueRef.current.push(blob)
         void playNext()
       }
     }
 
-    const onTurnDone = () => {
-        setIsThinking(false);
-    }
+    const onTurnDone = () => { setIsThinking(false) }
 
     const onPlaybackState = (isPlaying: boolean) => {
-        workletPlayingRef.current = isPlaying;
-        setIsThinking(prev => prev);
+      workletPlayingRef.current = isPlaying
+      setIsThinking(prev => prev)
     }
 
     const onDone = () => {
@@ -182,27 +178,24 @@ export default function App() {
         return prev
       })
       setAssistantDraft('')
-
-      stopFallbackPlayback();
-      setIsThinking(false);
-
-      const currentStatus = document.documentElement.getAttribute('data-status') || status;
-
-      if (currentStatus !== 'error') {
-        setStatus('idle');
-      }
+      stopFallbackPlayback()
+      setIsThinking(false)
+      if (status !== 'error') setStatus('idle')
       wsRef.current = null
       setActive(false)
     }
 
     assistantDraftRef.current = ''
     try {
-      wsRef.current = await connectAndRecord({ onAsr, onStatus, onToken, onSegment, onDone, onPlaybackState, onTurnDone })
+      wsRef.current = await connectAndRecord({
+        onAsr, onStatus, onToken, onSegment, onDone, onPlaybackState, onTurnDone,
+        agentId: selectedAgentId ?? undefined,
+      })
       setActive(true)
     } catch (e) {
-      console.error("Failed to connect or record:", e);
-      setStatus('error');
-      setActive(false);
+      console.error("Failed to connect or record:", e)
+      setStatus('error')
+      setActive(false)
     }
   }
 
@@ -213,39 +206,40 @@ export default function App() {
   }
 
   async function toggleMic() {
-    if (['connecting', 'initializing', 'stopping', 'error'].includes(status)) {
-        return;
-    }
+    if (['connecting', 'initializing', 'stopping', 'error'].includes(status)) return
     if (active) await stop()
     else await start()
   }
 
-  // Updated labels to match the actual activity
   const badgeText = (() => {
     switch (status) {
-      case 'idle': return 'Idle';
-      case 'connecting': return 'Connecting…'; // WS connection
-      case 'initializing': return 'Initializing…'; // Waiting for Fennec/VAD
-      case 'ready': return 'Listening…'; // Actively listening (VAD on)
-      case 'thinking': return 'Thinking…'; // Waiting for LLM
-      case 'speaking': return 'Speaking…'; // AI is talking
-      case 'stopping': return 'Stopping…';
-      case 'error': return 'Error';
-      default: return 'Waiting…';
+      case 'idle': return 'Idle'
+      case 'connecting': return 'Connecting...'
+      case 'initializing': return 'Initializing...'
+      case 'ready': return 'Listening...'
+      case 'thinking': return 'Thinking...'
+      case 'speaking': return 'Speaking...'
+      case 'stopping': return 'Stopping...'
+      case 'error': return 'Error'
+      default: return 'Waiting...'
     }
-  })();
+  })()
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-status', status);
-  }, [status]);
+    document.documentElement.setAttribute('data-status', status)
+  }, [status])
 
   return (
     <div className="container">
       <header className="header">
         <div className="brand">
           <div>
-            <div className="title">Hyper-Cheap Voice Agent</div>
-            <div className="caption">Fennec ASR → Baseten Qwen → Inworld TTS</div>
+            <div className="title">Hindi Voice Agent</div>
+            <div className="caption">
+              {view === 'voice' && selectedAgentName
+                ? `Agent: ${selectedAgentName}`
+                : 'Create & use custom voice agents'}
+            </div>
           </div>
         </div>
         <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
@@ -253,63 +247,72 @@ export default function App() {
         </button>
       </header>
 
-      <section className="hero">
-        <div className="card">
-          <div className="controls">
-            <button
-              className={['mic', active ? 'active' : ''].join(' ')}
-              onClick={toggleMic}
-              aria-pressed={active}
-              title={active ? 'Click to stop' : 'Click to start'}
-              disabled={['connecting', 'initializing', 'stopping', 'error'].includes(status)}
-            >
-              🎤
-            </button>
-            <div className="badge">{badgeText}</div>
-          </div>
-          <div className="caption" style={{marginTop: 10}}>
-            Click once to start, converse freely (interrupts supported); click again to end.
-          </div>
-        </div>
-
-        <div className="card transcript" ref={transcriptRef}>
-          {chat.length === 0 && !assistantDraft ? (
-            <span className="caption">Transcript will appear here…</span>
-          ) : (
-            <div style={{display:'grid', gap: '10px'}}>
-              {chat.map((m, i) => (
-                <div key={i} style={{
-                  alignSelf: m.role === 'user' ? 'start' : 'end',
-                  background: 'color-mix(in lab, var(--card), transparent 0%)',
-                  border: '1px solid color-mix(in lab, var(--ring), transparent 80%)',
-                  borderRadius: 12,
-                  padding: '10px 12px',
-                  maxWidth: '85%',
-                }}>
-                  <div className="caption" style={{marginBottom: 4}}>{m.role}</div>
-                  <div>{m.content}</div>
-                </div>
-              ))}
-              {assistantDraft && (
-                <div style={{
-                  alignSelf: 'end',
-                  background: 'color-mix(in lab, var(--card), transparent 0%)',
-                  border: '1px solid color-mix(in lab, var(--ring), transparent 70%)',
-                  borderRadius: 12,
-                  padding: '10px 12px',
-                  maxWidth: '85%',
-                  opacity: 0.9
-                }}>
-                  <div className="caption" style={{marginBottom: 4}}>assistant</div>
-                  <div>{assistantDraft}</div>
-                </div>
-              )}
+      {view === 'agents' ? (
+        <section className="hero">
+          <AgentPanel onSelect={handleAgentSelect} />
+        </section>
+      ) : (
+        <section className="hero">
+          <div className="card">
+            <div className="controls">
+              <button className="btn btn-back" onClick={handleBack} disabled={active}>
+                Back
+              </button>
+              <button
+                className={['mic', active ? 'active' : ''].join(' ')}
+                onClick={toggleMic}
+                aria-pressed={active}
+                title={active ? 'Click to stop' : 'Click to start'}
+                disabled={['connecting', 'initializing', 'stopping', 'error'].includes(status)}
+              >
+                🎤
+              </button>
+              <div className="badge">{badgeText}</div>
             </div>
-          )}
-        </div>
+            <div className="caption" style={{marginTop: 10}}>
+              Mic dabayein, Hindi mein baat karein! Dobara dabayein band karne ke liye.
+            </div>
+          </div>
 
-        <audio ref={audioRef} />
-      </section>
+          <div className="card transcript" ref={transcriptRef}>
+            {chat.length === 0 && !assistantDraft ? (
+              <span className="caption">Transcript yahan dikhega...</span>
+            ) : (
+              <div style={{display:'grid', gap: '10px'}}>
+                {chat.map((m, i) => (
+                  <div key={i} style={{
+                    alignSelf: m.role === 'user' ? 'start' : 'end',
+                    background: 'color-mix(in lab, var(--card), transparent 0%)',
+                    border: '1px solid color-mix(in lab, var(--ring), transparent 80%)',
+                    borderRadius: 12,
+                    padding: '10px 12px',
+                    maxWidth: '85%',
+                  }}>
+                    <div className="caption" style={{marginBottom: 4}}>{m.role}</div>
+                    <div>{m.content}</div>
+                  </div>
+                ))}
+                {assistantDraft && (
+                  <div style={{
+                    alignSelf: 'end',
+                    background: 'color-mix(in lab, var(--card), transparent 0%)',
+                    border: '1px solid color-mix(in lab, var(--ring), transparent 70%)',
+                    borderRadius: 12,
+                    padding: '10px 12px',
+                    maxWidth: '85%',
+                    opacity: 0.9
+                  }}>
+                    <div className="caption" style={{marginBottom: 4}}>assistant</div>
+                    <div>{assistantDraft}</div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <audio ref={audioRef} />
+        </section>
+      )}
     </div>
   )
 }

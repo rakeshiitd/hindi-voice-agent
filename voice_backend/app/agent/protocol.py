@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 class StartMessage(BaseModel):
     type: Literal["start"]
+    agent_id: Optional[str] = None
     voice_ref_id: Optional[str] = None
     latency: Optional[Literal["normal", "balanced"]] = None
     format: Optional[Literal["opus", "mp3", "wav"]] = None
